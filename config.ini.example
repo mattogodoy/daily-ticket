@@ -1,0 +1,14 @@
+[printer]
+vendor_id = 0x28e9
+product_id = 0x0289
+
+[vikunja]
+url = https://vikunja.example.com
+api_token = YOUR_API_TOKEN
+project_name = Daily tasks
+
+[weather]
+latitude = 40.4168
+longitude = -3.7038
+city_name = Madrid
+timezone = Europe/Madrid
