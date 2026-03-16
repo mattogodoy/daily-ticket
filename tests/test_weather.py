@@ -2,43 +2,43 @@ import requests
 from weather import wmo_to_weather
 
 def test_clear_sky():
-    emoji, text = wmo_to_weather(0)
-    assert emoji == "☀"
+    icon, text = wmo_to_weather(0)
+    assert icon == "*"
     assert text == "Clear"
 
 def test_partly_cloudy():
-    emoji, text = wmo_to_weather(2)
-    assert emoji == "🌤"
-    assert text == "Pt.Cloudy"
+    icon, text = wmo_to_weather(2)
+    assert icon == "**"
+    assert text == "Pt.Cloud"
 
 def test_overcast():
-    emoji, text = wmo_to_weather(3)
-    assert emoji == "⛅"
+    icon, text = wmo_to_weather(3)
+    assert icon == "**"
     assert text == "Cloudy"
 
 def test_rain():
-    emoji, text = wmo_to_weather(61)
-    assert emoji == "🌧"
+    icon, text = wmo_to_weather(61)
+    assert icon == "//"
     assert text == "Rain"
 
 def test_snow():
-    emoji, text = wmo_to_weather(71)
-    assert emoji == "🌨"
+    icon, text = wmo_to_weather(71)
+    assert icon == "~~"
     assert text == "Snow"
 
 def test_thunderstorm():
-    emoji, text = wmo_to_weather(95)
-    assert emoji == "⛈"
+    icon, text = wmo_to_weather(95)
+    assert icon == "/!"
     assert text == "T-Storm"
 
 def test_fog():
-    emoji, text = wmo_to_weather(45)
-    assert emoji == "🌫"
+    icon, text = wmo_to_weather(45)
+    assert icon == "=="
     assert text == "Fog"
 
 def test_unknown_code():
-    emoji, text = wmo_to_weather(999)
-    assert emoji == "?"
+    icon, text = wmo_to_weather(999)
+    assert icon == "?"
     assert text == "Unknown"
 
 
@@ -79,16 +79,16 @@ def test_fetch_weather_success(mock_get):
     assert result.current_humidity == 45
     assert result.current_wind == 12.3
     assert result.current_feels_like == 20.1
-    assert result.current_emoji == "☀"
+    assert result.current_emoji == "*"
     assert result.current_condition == "Clear"
     assert result.today_min == 14.0
     assert result.today_max == 22.0
     assert result.today_rain_pct == 0
-    assert len(result.forecast) == 6  # remaining 6 days
+    assert len(result.forecast) == 6
     assert result.forecast[0]["day"] == "Tue"
     assert result.forecast[0]["min"] == 13.0
     assert result.forecast[0]["max"] == 20.0
-    assert result.forecast[0]["emoji"] == "🌤"
+    assert result.forecast[0]["emoji"] == "**"
     assert result.forecast[0]["rain_pct"] == 10
 
 

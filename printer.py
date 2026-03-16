@@ -1,5 +1,6 @@
 """POS-58 thermal printer layout and connection for daily ticket."""
 
+import re
 from datetime import datetime
 from typing import List, Optional
 
@@ -8,6 +9,10 @@ from tasks import TaskData, TaskError
 from calendar_events import CalendarData, CalendarError
 
 WIDTH = 32
+
+def _strip_emoji(text: str) -> str:
+    """Remove non-ASCII characters from text."""
+    return "".join(c for c in text if ord(c) < 128).strip()
 
 
 def _center(text: str) -> str:
@@ -40,9 +45,9 @@ def _wrap_text(text: str, width: int) -> List[str]:
 
 def _render_header(lines: List[str]):
     """Render the greeting header with box and date."""
-    lines.append("  ╔════════════════════════════╗")
-    lines.append("  ║    GOOD MORNING, MATTO     ║")
-    lines.append("  ╚════════════════════════════╝")
+    lines.append("  +----------------------------+")
+    lines.append("  |    GOOD MORNING, MATTO     |")
+    lines.append("  +----------------------------+")
     now = datetime.now()
     date_str = now.strftime("%A, %d %B %Y")
     lines.append(_center(date_str))
@@ -52,23 +57,24 @@ def _render_header(lines: List[str]):
 def _render_weather(lines: List[str], weather, city_name: str):
     """Render weather section."""
     lines.append("=" * WIDTH)
-    lines.append(_center(f"WEATHER {city_name.upper()}"))
+    lines.append(_center(f"WEATHER IN {city_name.upper()}"))
     lines.append("=" * WIDTH)
 
     if isinstance(weather, WeatherError):
-        lines.append(f" ⚠ {weather.message}")
+        lines.append(f" /!\\ {weather.message}")
         lines.append("=" * WIDTH)
         return
 
-    lines.append(f"  TODAY: {weather.current_emoji} {weather.current_condition}  {weather.today_min:.0f}°/{weather.today_max:.0f}°C")
-    lines.append(f"  Feels like: {weather.current_feels_like:.0f}°C")
+    lines.append(f"  TODAY: {weather.current_emoji:2s} {weather.current_condition}")
+    lines.append(f"  {weather.today_min:.0f}C/{weather.today_max:.0f}C")
+    lines.append(f"  Feels like: {weather.current_feels_like:.0f}C")
     lines.append(f"  Humidity: {weather.current_humidity}%  Wind: {weather.current_wind:.0f}km/h")
     lines.append(f"  Rain: {weather.today_rain_pct}%")
     lines.append("-" * WIDTH)
 
     for day in weather.forecast:
         rain_str = f"{day['rain_pct']}%".rjust(4)
-        lines.append(f" {day['day']}  {day['emoji']}  {day['min']:.0f}°/{day['max']:.0f}°  ☂ {rain_str}")
+        lines.append(f" {day['day']}  {day['emoji']:2s}  {day['min']:.0f}C/{day['max']:.0f}C  R:{rain_str}")
 
     lines.append("=" * WIDTH)
 
@@ -82,11 +88,11 @@ def _render_events(lines: List[str], events):
 
     if isinstance(events, CalendarError):
         if "auth" in events.message.lower():
-            lines.append(" ⚠ Calendar auth required")
+            lines.append(" /!\\ Calendar auth required")
             lines.append("   Run: python3 daily_ticket.py")
             lines.append("   --reauth")
         else:
-            lines.append(f" ⚠ {events.message}")
+            lines.append(f" /!\\ {events.message}")
         lines.append("=" * WIDTH)
         return
 
@@ -98,20 +104,22 @@ def _render_events(lines: List[str], events):
     if events.work:
         lines.append("-- Work " + "-" * (WIDTH - 8))
         for event in events.work:
+            summary = _strip_emoji(event["summary"])
             if event["all_day"]:
-                lines.append(f" All day  {event['summary']}")
+                lines.append(f" All day  {summary}")
             else:
                 time_str = datetime.fromisoformat(event["start_time"]).strftime("%H:%M")
-                lines.append(f" {time_str}  {event['summary']}")
+                lines.append(f" {time_str}  {summary}")
 
     if events.personal:
         lines.append("-- Personal " + "-" * (WIDTH - 12))
         for event in events.personal:
+            summary = _strip_emoji(event["summary"])
             if event["all_day"]:
-                lines.append(f" All day  {event['summary']}")
+                lines.append(f" All day  {summary}")
             else:
                 time_str = datetime.fromisoformat(event["start_time"]).strftime("%H:%M")
-                lines.append(f" {time_str}  {event['summary']}")
+                lines.append(f" {time_str}  {summary}")
 
     lines.append("=" * WIDTH)
 
@@ -124,7 +132,7 @@ def _render_tasks(lines: List[str], tasks):
     lines.append("=" * WIDTH)
 
     if isinstance(tasks, TaskError):
-        lines.append(f" ⚠ {tasks.message}")
+        lines.append(f" /!\\ {tasks.message}")
         lines.append("=" * WIDTH)
         return
 
@@ -152,9 +160,6 @@ def _render_tasks(lines: List[str], tasks):
 
         lines.append("")
 
-    lines.append("-" * WIDTH)
-    count = len(tasks.tasks)
-    lines.append(_center(f"{count} task{'s' if count != 1 else ''} pending"))
     lines.append("=" * WIDTH)
 
 
