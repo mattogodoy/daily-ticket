@@ -10,8 +10,6 @@ import configparser
 import os
 import sys
 
-from dotenv import load_dotenv
-
 from weather import fetch_weather
 from calendar_events import fetch_events
 from tasks import fetch_tasks
@@ -19,7 +17,7 @@ from printer import print_ticket, print_to_stdout
 
 
 def load_config():
-    """Load config.ini and .env files."""
+    """Load config.ini."""
     config = configparser.ConfigParser()
     config_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.ini")
 
@@ -29,11 +27,6 @@ def load_config():
         sys.exit(1)
 
     config.read(config_path)
-
-    # Load .env for calendar secrets
-    env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
-    load_dotenv(env_path)
-
     return config
 
 
@@ -53,16 +46,16 @@ def main():
     )
 
     # Fetch calendar events
-    env_config = {
-        "WORK_CLIENT_ID": os.getenv("WORK_CLIENT_ID", ""),
-        "WORK_CLIENT_SECRET": os.getenv("WORK_CLIENT_SECRET", ""),
-        "WORK_CALENDAR_IDS": os.getenv("WORK_CALENDAR_IDS", "primary"),
-        "ENABLE_PERSONAL_CALENDAR": os.getenv("ENABLE_PERSONAL_CALENDAR", "false"),
-        "PERSONAL_CLIENT_ID": os.getenv("PERSONAL_CLIENT_ID", ""),
-        "PERSONAL_CLIENT_SECRET": os.getenv("PERSONAL_CLIENT_SECRET", ""),
-        "PERSONAL_CALENDAR_IDS": os.getenv("PERSONAL_CALENDAR_IDS", "primary"),
+    cal_config = {
+        "WORK_CLIENT_ID": config.get("calendar", "work_client_id", fallback=""),
+        "WORK_CLIENT_SECRET": config.get("calendar", "work_client_secret", fallback=""),
+        "WORK_CALENDAR_IDS": config.get("calendar", "work_calendar_ids", fallback="primary"),
+        "ENABLE_PERSONAL_CALENDAR": config.get("calendar", "enable_personal", fallback="false"),
+        "PERSONAL_CLIENT_ID": config.get("calendar", "personal_client_id", fallback=""),
+        "PERSONAL_CLIENT_SECRET": config.get("calendar", "personal_client_secret", fallback=""),
+        "PERSONAL_CALENDAR_IDS": config.get("calendar", "personal_calendar_ids", fallback="primary"),
     }
-    events = fetch_events(env_config, reauth=args.reauth)
+    events = fetch_events(cal_config, reauth=args.reauth)
 
     # Fetch tasks
     tasks = fetch_tasks(
