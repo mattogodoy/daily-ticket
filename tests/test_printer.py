@@ -1,6 +1,8 @@
 from weather import WeatherData
 from tasks import TaskData
 from calendar_events import CalendarData
+from car_battery import CarBatteryData, CarBatteryError, CarStatus
+from reservoir import ReservoirData, ReservoirError
 from printer import render_ticket
 
 SAMPLE_WEATHER = WeatherData(
@@ -40,9 +42,16 @@ SAMPLE_TASKS = TaskData(tasks=[
     {"title": "Buy groceries", "priority": 0, "description": ""},
 ])
 
+SAMPLE_RESERVOIR = ReservoirData(level="62.5", updated="2026-03-15")
+
+SAMPLE_CAR_BATTERY = CarBatteryData(cars=[
+    CarStatus(name="Tesla", battery_pct=76, range_km=345),
+    CarStatus(name="Volvo", battery_pct=45, range_km=125),
+])
+
 
 def test_render_ticket_contains_all_sections():
-    lines = render_ticket(SAMPLE_WEATHER, SAMPLE_EVENTS, SAMPLE_TASKS, "Madrid")
+    lines = render_ticket(SAMPLE_WEATHER, SAMPLE_RESERVOIR, SAMPLE_CAR_BATTERY, SAMPLE_EVENTS, SAMPLE_TASKS, "Madrid")
     text = "\n".join(lines)
 
     assert "GOOD MORNING, MATTO" in text
@@ -52,7 +61,7 @@ def test_render_ticket_contains_all_sections():
 
 
 def test_render_ticket_weather_section():
-    lines = render_ticket(SAMPLE_WEATHER, SAMPLE_EVENTS, SAMPLE_TASKS, "Madrid")
+    lines = render_ticket(SAMPLE_WEATHER, SAMPLE_RESERVOIR, SAMPLE_CAR_BATTERY, SAMPLE_EVENTS, SAMPLE_TASKS, "Madrid")
     text = "\n".join(lines)
 
     assert "14C/22C" in text  # min/max
@@ -61,7 +70,7 @@ def test_render_ticket_weather_section():
 
 
 def test_render_ticket_events_grouped():
-    lines = render_ticket(SAMPLE_WEATHER, SAMPLE_EVENTS, SAMPLE_TASKS, "Madrid")
+    lines = render_ticket(SAMPLE_WEATHER, SAMPLE_RESERVOIR, SAMPLE_CAR_BATTERY, SAMPLE_EVENTS, SAMPLE_TASKS, "Madrid")
     text = "\n".join(lines)
 
     assert "-- Work" in text
@@ -72,7 +81,7 @@ def test_render_ticket_events_grouped():
 
 
 def test_render_ticket_tasks_no_numbers():
-    lines = render_ticket(SAMPLE_WEATHER, SAMPLE_EVENTS, SAMPLE_TASKS, "Madrid")
+    lines = render_ticket(SAMPLE_WEATHER, SAMPLE_RESERVOIR, SAMPLE_CAR_BATTERY, SAMPLE_EVENTS, SAMPLE_TASKS, "Madrid")
     text = "\n".join(lines)
 
     assert "[ ] !!! Fix deploy pipeline" in text
@@ -83,7 +92,7 @@ def test_render_ticket_tasks_no_numbers():
 
 def test_render_ticket_no_events():
     empty_events = CalendarData(work=[], personal=[])
-    lines = render_ticket(SAMPLE_WEATHER, empty_events, SAMPLE_TASKS, "Madrid")
+    lines = render_ticket(SAMPLE_WEATHER, SAMPLE_RESERVOIR, SAMPLE_CAR_BATTERY, empty_events, SAMPLE_TASKS, "Madrid")
     text = "\n".join(lines)
 
     assert "No events today" in text
@@ -94,7 +103,7 @@ def test_render_ticket_strips_emoji_from_events():
         work=[{"summary": "🎉 Team party 🥳", "start_time": "2026-03-16T15:00:00+01:00", "all_day": False, "_sort_key": "2026-03-16T15:00:00+01:00"}],
         personal=[],
     )
-    lines = render_ticket(SAMPLE_WEATHER, events, SAMPLE_TASKS, "Madrid")
+    lines = render_ticket(SAMPLE_WEATHER, SAMPLE_RESERVOIR, SAMPLE_CAR_BATTERY, events, SAMPLE_TASKS, "Madrid")
     text = "\n".join(lines)
 
     assert "Team party" in text
@@ -109,7 +118,7 @@ from calendar_events import CalendarError
 
 def test_render_ticket_weather_error():
     error = WeatherError(message="Could not fetch weather")
-    lines = render_ticket(error, SAMPLE_EVENTS, SAMPLE_TASKS, "Madrid")
+    lines = render_ticket(error, SAMPLE_RESERVOIR, SAMPLE_CAR_BATTERY, SAMPLE_EVENTS, SAMPLE_TASKS, "Madrid")
     text = "\n".join(lines)
     assert "/!\\" in text
     assert "Could not fetch weather" in text
@@ -118,7 +127,7 @@ def test_render_ticket_weather_error():
 
 def test_render_ticket_calendar_auth_error():
     error = CalendarError(message="Calendar auth required")
-    lines = render_ticket(SAMPLE_WEATHER, error, SAMPLE_TASKS, "Madrid")
+    lines = render_ticket(SAMPLE_WEATHER, SAMPLE_RESERVOIR, SAMPLE_CAR_BATTERY, error, SAMPLE_TASKS, "Madrid")
     text = "\n".join(lines)
     assert "Calendar auth required" in text
     assert "--reauth" in text
@@ -126,7 +135,7 @@ def test_render_ticket_calendar_auth_error():
 
 def test_render_ticket_tasks_error():
     error = TaskError(message="Could not reach Vikunja")
-    lines = render_ticket(SAMPLE_WEATHER, SAMPLE_EVENTS, error, "Madrid")
+    lines = render_ticket(SAMPLE_WEATHER, SAMPLE_RESERVOIR, SAMPLE_CAR_BATTERY, SAMPLE_EVENTS, error, "Madrid")
     text = "\n".join(lines)
     assert "/!\\" in text
     assert "Could not reach Vikunja" in text

@@ -7,6 +7,9 @@ from typing import List, Optional
 from weather import WeatherData, WeatherError
 from tasks import TaskData, TaskError
 from calendar_events import CalendarData, CalendarError
+from weather_bitmap import render_weather_image, render_weather_error_image
+from car_battery import CarBatteryData, CarBatteryError
+from reservoir import ReservoirData, ReservoirError
 
 WIDTH = 32
 
@@ -62,7 +65,6 @@ def _render_weather(lines: List[str], weather, city_name: str):
 
     if isinstance(weather, WeatherError):
         lines.append(f" /!\\ {weather.message}")
-        lines.append("=" * WIDTH)
         return
 
     lines.append(f"  TODAY: {weather.current_emoji:2s} {weather.current_condition}")
@@ -76,7 +78,38 @@ def _render_weather(lines: List[str], weather, city_name: str):
         rain_str = f"{day['rain_pct']}%".rjust(4)
         lines.append(f" {day['day']}  {day['emoji']:2s}  {day['min']:.0f}C/{day['max']:.0f}C  R:{rain_str}")
 
+
+def _render_reservoir(lines: List[str], reservoir):
+    """Render reservoir section."""
+    lines.append("")
     lines.append("=" * WIDTH)
+    lines.append(_center("PANTANO DE VALMAYOR"))
+    lines.append("=" * WIDTH)
+
+    if isinstance(reservoir, ReservoirError):
+        lines.append(f" /!\\ {reservoir.message}")
+        return
+
+    lines.append(f"  Level: {reservoir.level}%")
+    lines.append(f"  Updated on: {reservoir.updated}")
+
+
+def _render_car_battery(lines: List[str], car_battery):
+    """Render car battery section."""
+    lines.append("")
+    lines.append("=" * WIDTH)
+    lines.append(_center("CAR BATTERY"))
+    lines.append("=" * WIDTH)
+
+    if isinstance(car_battery, CarBatteryError):
+        lines.append(f" /!\\ {car_battery.message}")
+        return
+
+    for car in car_battery.cars:
+        if car.battery_pct is None:
+            lines.append(f"  {car.name}: unavailable")
+        else:
+            lines.append(f"  {car.name}: {car.battery_pct}% ({car.range_km} kms)")
 
 
 def _render_events(lines: List[str], events):
@@ -93,12 +126,10 @@ def _render_events(lines: List[str], events):
             lines.append("   --reauth")
         else:
             lines.append(f" /!\\ {events.message}")
-        lines.append("=" * WIDTH)
         return
 
     if not events.work and not events.personal:
         lines.append(_center("No events today"))
-        lines.append("=" * WIDTH)
         return
 
     if events.work:
@@ -121,8 +152,6 @@ def _render_events(lines: List[str], events):
                 time_str = datetime.fromisoformat(event["start_time"]).strftime("%H:%M")
                 lines.append(f" {time_str}  {summary}")
 
-    lines.append("=" * WIDTH)
-
 
 def _render_tasks(lines: List[str], tasks):
     """Render pending tasks section."""
@@ -133,12 +162,10 @@ def _render_tasks(lines: List[str], tasks):
 
     if isinstance(tasks, TaskError):
         lines.append(f" /!\\ {tasks.message}")
-        lines.append("=" * WIDTH)
         return
 
     if not tasks.tasks:
         lines.append(_center("No pending tasks"))
-        lines.append("=" * WIDTH)
         return
 
     for task in tasks.tasks:
@@ -158,37 +185,68 @@ def _render_tasks(lines: List[str], tasks):
             for line in desc_lines[:2]:
                 lines.append(f"    {line}")
 
-        lines.append("")
 
-    lines.append("=" * WIDTH)
-
-
-def render_ticket(weather, events, tasks, city_name: str) -> List[str]:
-    """Render the complete ticket as a list of text lines."""
+def render_ticket_text(weather, reservoir, car_battery, events, tasks, city_name: str) -> List[str]:
+    """Render the complete ticket as text lines (weather included as text fallback)."""
     lines = []
     _render_header(lines)
     _render_weather(lines, weather, city_name)
+    _render_reservoir(lines, reservoir)
+    _render_car_battery(lines, car_battery)
     _render_events(lines, events)
     _render_tasks(lines, tasks)
     return lines
 
 
-def print_ticket(weather, events, tasks, city_name: str, vendor_id: int, product_id: int):
+# Keep backward compat for tests
+render_ticket = render_ticket_text
+
+
+def print_ticket(weather, reservoir, car_battery, events, tasks, city_name: str, vendor_id: int, product_id: int):
     """Print the ticket to the POS-58 thermal printer via USB."""
     from escpos.printer import Usb
 
     printer = Usb(vendor_id, product_id)
-    lines = render_ticket(weather, events, tasks, city_name)
 
-    printer.set(align="left")
-    for line in lines:
+    # Header as text
+    header_lines: List[str] = []
+    _render_header(header_lines)
+
+    for line in header_lines:
+        printer.text(line + "\n")
+
+    # Weather title as text, content as bitmap
+    weather_title_lines: List[str] = []
+    weather_title_lines.append("=" * WIDTH)
+    weather_title_lines.append(_center(f"WEATHER IN {city_name.upper()}"))
+    weather_title_lines.append("=" * WIDTH)
+    for line in weather_title_lines:
+        printer.text(line + "\n")
+
+    if isinstance(weather, WeatherError):
+        weather_img = render_weather_error_image(weather.message, city_name)
+    else:
+        weather_img = render_weather_image(weather, city_name)
+    printer.image(weather_img, center=False)
+
+    # Reservoir, car battery, events, and tasks as text
+    remaining_lines: List[str] = []
+    _render_reservoir(remaining_lines, reservoir)
+    _render_car_battery(remaining_lines, car_battery)
+    _render_events(remaining_lines, events)
+    _render_tasks(remaining_lines, tasks)
+
+    for line in remaining_lines:
         printer.text(line + "\n")
 
     printer.cut()
 
 
-def print_to_stdout(weather, events, tasks, city_name: str):
-    """Print the ticket to stdout (for testing without printer)."""
-    lines = render_ticket(weather, events, tasks, city_name)
+def print_to_stdout(weather, reservoir, car_battery, events, tasks, city_name: str):
+    """Print the ticket to stdout (for testing without printer).
+
+    Weather is shown as text fallback since bitmap can't display in terminal.
+    """
+    lines = render_ticket_text(weather, reservoir, car_battery, events, tasks, city_name)
     for line in lines:
         print(line)

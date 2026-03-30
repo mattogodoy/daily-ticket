@@ -11,6 +11,8 @@ import os
 import sys
 
 from weather import fetch_weather
+from car_battery import fetch_car_battery
+from reservoir import fetch_reservoir
 from calendar_events import fetch_events
 from tasks import fetch_tasks
 from printer import print_ticket, print_to_stdout
@@ -57,6 +59,38 @@ def main():
     }
     events = fetch_events(cal_config, reauth=args.reauth)
 
+    # Fetch Home Assistant data (reservoir + car battery)
+    from reservoir import ReservoirError
+    from car_battery import CarBatteryError
+
+    ha_url = config.get("homeassistant", "url", fallback="")
+    ha_token = config.get("homeassistant", "token", fallback="")
+
+    if ha_url and ha_token:
+        reservoir = fetch_reservoir(
+            base_url=ha_url,
+            token=ha_token,
+            level_sensor=config.get("reservoir", "level_sensor", fallback="sensor.nivel_valmayor"),
+            date_sensor=config.get("reservoir", "date_sensor", fallback="sensor.fecha_actualizacion_valmayor"),
+        )
+
+        ha_cars = []
+        for section in config.sections():
+            if section.startswith("car:"):
+                ha_cars.append({
+                    "name": config.get(section, "name"),
+                    "battery_sensor": config.get(section, "battery_sensor"),
+                    "range_sensor": config.get(section, "range_sensor"),
+                })
+        car_battery = fetch_car_battery(
+            base_url=ha_url,
+            token=ha_token,
+            cars=ha_cars,
+        )
+    else:
+        reservoir = ReservoirError(message="Home Assistant not configured")
+        car_battery = CarBatteryError(message="Home Assistant not configured")
+
     # Fetch tasks
     tasks = fetch_tasks(
         base_url=config.get("vikunja", "url"),
@@ -67,11 +101,11 @@ def main():
     city_name = config.get("weather", "city_name", fallback="Madrid")
 
     if args.no_print:
-        print_to_stdout(weather, events, tasks, city_name)
+        print_to_stdout(weather, reservoir, car_battery, events, tasks, city_name)
     else:
         vendor_id = int(config.get("printer", "vendor_id"), 16)
         product_id = int(config.get("printer", "product_id"), 16)
-        print_ticket(weather, events, tasks, city_name, vendor_id, product_id)
+        print_ticket(weather, reservoir, car_battery, events, tasks, city_name, vendor_id, product_id)
         print("Ticket printed successfully.")
 
 

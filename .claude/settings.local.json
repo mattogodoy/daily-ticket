@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(/Users/mattog/.claude/plugins/cache/claude-plugins-official/superpowers/5.0.2/skills/brainstorming/scripts/start-server.sh --project-dir /Users/mattog/dev/matto/daily-ticket)",
+      "Bash(mkdir:*)",
+      "Bash(git init:*)",
+      "Bash(git:*)",
+      "Bash(source:*)",
+      "Bash(venv/bin/python -m pytest tests/test_tasks.py -v 2>&1)",
+      "Bash(venv/bin/python -m pytest tests/test_calendar_events.py -v 2>&1)",
+      "Bash(venv/bin/python -m pytest tests/test_printer.py -v 2>&1 | head -30)",
+      "Bash(venv/bin/python -m pytest tests/test_printer.py -v)",
+      "Bash(venv/bin/python -m pytest tests/ -v 2>&1)",
+      "Bash(python3:*)",
+      "Bash(which python3:*)",
+      "Bash(pip3 install:*)"
+    ]
+  }
+}

@@ -13,6 +13,24 @@ longitude = -3.7038
 city_name = Madrid
 timezone = Europe/Madrid
 
+[homeassistant]
+url = http://192.168.1.51:8123
+token = YOUR_LONG_LIVED_ACCESS_TOKEN
+
+[reservoir]
+level_sensor = sensor.nivel_valmayor
+date_sensor = sensor.fecha_actualizacion_valmayor
+
+[car:tesla]
+name = Tesla
+battery_sensor = sensor.link_battery_level
+range_sensor = sensor.link_battery_range
+
+[car:volvo]
+name = Volvo
+battery_sensor = sensor.volvo_xc40_battery
+range_sensor = sensor.volvo_xc40_distance_to_empty_battery
+
 [calendar]
 work_client_id = your_work_client_id
 work_client_secret = your_work_client_secret
