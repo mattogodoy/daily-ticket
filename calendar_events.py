@@ -180,9 +180,9 @@ def fetch_events(env_config: dict, reauth: bool = False) -> CalendarData | Calen
         CalendarData with grouped events, or CalendarError on failure.
     """
     try:
-        now = datetime.now()
-        start_of_day = datetime(now.year, now.month, now.day, 0, 0, 0).isoformat() + "Z"
-        end_of_day = datetime(now.year, now.month, now.day, 23, 59, 59).isoformat() + "Z"
+        now = datetime.now().astimezone()
+        start_of_day = now.replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
+        end_of_day = now.replace(hour=23, minute=59, second=59, microsecond=0).isoformat()
 
         all_events = []
 

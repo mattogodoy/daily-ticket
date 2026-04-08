@@ -1,6 +1,7 @@
 """POS-58 thermal printer layout and connection for daily ticket."""
 
 import re
+import unicodedata
 from datetime import datetime
 from typing import List, Optional
 
@@ -14,8 +15,9 @@ from reservoir import ReservoirData, ReservoirError
 WIDTH = 32
 
 def _strip_emoji(text: str) -> str:
-    """Remove non-ASCII characters from text."""
-    return "".join(c for c in text if ord(c) < 128).strip()
+    """Replace accented characters with ASCII equivalents and remove the rest."""
+    normalized = unicodedata.normalize('NFKD', text)
+    return "".join(c for c in normalized if ord(c) < 128).strip()
 
 
 def _center(text: str) -> str:

@@ -1,5 +1,6 @@
 """Open-Meteo weather client for daily ticket."""
 
+import time
 import requests
 from dataclasses import dataclass, field
 from typing import List, Tuple, Optional
@@ -69,52 +70,63 @@ class WeatherError:
 
 def fetch_weather(lat: float, lon: float, timezone: str = "Europe/Madrid") -> WeatherData | WeatherError:
     """Fetch 7-day weather from Open-Meteo API."""
-    try:
-        response = requests.get(
-            "https://api.open-meteo.com/v1/forecast",
-            params={
-                "latitude": lat,
-                "longitude": lon,
-                "timezone": timezone,
-                "current": "temperature_2m,relative_humidity_2m,wind_speed_10m,apparent_temperature,weather_code",
-                "daily": "temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max",
-            },
-            timeout=10,
-        )
-        response.raise_for_status()
-        data = response.json()
+    last_error = None
+    for attempt in range(3):
+        try:
+            response = requests.get(
+                "https://api.open-meteo.com/v1/forecast",
+                params={
+                    "latitude": lat,
+                    "longitude": lon,
+                    "timezone": timezone,
+                    "current": "temperature_2m,relative_humidity_2m,wind_speed_10m,apparent_temperature,weather_code",
+                    "daily": "temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max",
+                },
+                timeout=10,
+            )
+            response.raise_for_status()
+            data = response.json()
 
-        current = data["current"]
-        daily = data["daily"]
+            current = data["current"]
+            daily = data["daily"]
 
-        current_code = current["weather_code"]
-        current_emoji, current_condition = wmo_to_weather(current_code)
+            current_code = current["weather_code"]
+            current_emoji, current_condition = wmo_to_weather(current_code)
 
-        # Build 6-day forecast (skip today = index 0)
-        forecast = []
-        for i in range(1, 7):
-            date = datetime.strptime(daily["time"][i], "%Y-%m-%d")
-            day_emoji, _ = wmo_to_weather(daily["weather_code"][i])
-            forecast.append({
-                "day": date.strftime("%a"),
-                "min": daily["temperature_2m_min"][i],
-                "max": daily["temperature_2m_max"][i],
-                "emoji": day_emoji,
-                "rain_pct": daily["precipitation_probability_max"][i],
-            })
+            # Build 6-day forecast (skip today = index 0)
+            forecast = []
+            for i in range(1, 7):
+                date = datetime.strptime(daily["time"][i], "%Y-%m-%d")
+                day_emoji, _ = wmo_to_weather(daily["weather_code"][i])
+                forecast.append({
+                    "day": date.strftime("%a"),
+                    "min": daily["temperature_2m_min"][i],
+                    "max": daily["temperature_2m_max"][i],
+                    "emoji": day_emoji,
+                    "rain_pct": daily["precipitation_probability_max"][i],
+                })
 
-        return WeatherData(
-            current_temp=current["temperature_2m"],
-            current_humidity=current["relative_humidity_2m"],
-            current_wind=current["wind_speed_10m"],
-            current_feels_like=current["apparent_temperature"],
-            current_emoji=current_emoji,
-            current_condition=current_condition,
-            today_min=daily["temperature_2m_min"][0],
-            today_max=daily["temperature_2m_max"][0],
-            today_rain_pct=daily["precipitation_probability_max"][0],
-            forecast=forecast,
-        )
+            return WeatherData(
+                current_temp=current["temperature_2m"],
+                current_humidity=current["relative_humidity_2m"],
+                current_wind=current["wind_speed_10m"],
+                current_feels_like=current["apparent_temperature"],
+                current_emoji=current_emoji,
+                current_condition=current_condition,
+                today_min=daily["temperature_2m_min"][0],
+                today_max=daily["temperature_2m_max"][0],
+                today_rain_pct=daily["precipitation_probability_max"][0],
+                forecast=forecast,
+            )
 
-    except Exception as e:
-        return WeatherError(message=f"Could not fetch weather: {e}")
+        except requests.exceptions.HTTPError as e:
+            last_error = e
+            if e.response is not None and e.response.status_code in (502, 503, 504) and attempt < 2:
+                time.sleep(2)
+                continue
+            return WeatherError(message=f"Could not fetch weather: {e}")
+
+        except Exception as e:
+            return WeatherError(message=f"Could not fetch weather: {e}")
+
+    return WeatherError(message=f"Could not fetch weather: {last_error}")
